@@ -91,7 +91,7 @@ HomeSync — платформа для совместного управлени
 
 Исходный код диаграммы находится в файле `Lab Work №1/src/use-case.puml`.
 
-![Диаграмма вариантов использования HomeSync](Lab%20Work%20%E2%84%96%201/src/use-case.png)
+![Диаграмма вариантов использования HomeSync](https://github.com/sergplesh/HomeSync/blob/lab-1/Lab%20Work%20№1/src/use-case.png)
 
 ### Описание ключевого сценария
 
