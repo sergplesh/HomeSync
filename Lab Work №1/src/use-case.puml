@@ -1,0 +1,84 @@
+
+@startuml
+left to right direction
+
+skinparam packageStyle rectangle
+skinparam shadowing false
+skinparam actorStyle stickman
+
+skinparam usecase {
+    BackgroundColor #EAF2F8
+    BorderColor #2874A6
+    ArrowColor #34495E
+}
+
+skinparam rectangle {
+    BackgroundColor #F4F6F7
+    BorderColor #566573
+}
+
+' Акторы
+actor "Участник\nдомохозяйства" as Member
+actor "Владелец\nдомохозяйства" as Owner
+
+' Внешний сервис
+rectangle "Сервис уведомлений" as Notify
+
+' Граница системы
+rectangle "HomeSync — система управления домашним хозяйством" {
+
+    ' Аккаунт и домохозяйство
+    usecase "Регистрация" as UC_Register
+    usecase "Авторизация" as UC_Login
+    usecase "Создание домохозяйства" as UC_CreateHousehold
+    usecase "Приглашение участника" as UC_InviteMember
+
+    ' Общение
+    usecase "Отправка сообщений\nв семейный чат" as UC_Chat
+
+    ' Управление задачами
+    usecase "Управление задачами" as UC_ManageTasks
+
+    usecase "Создание задачи" as UC_CreateTask
+    usecase "Назначение задачи\nучастнику" as UC_AssignTask
+    usecase "Взятие открытой задачи" as UC_TakeTask
+    usecase "Установка срока\nвыполнения" as UC_SetDeadline
+    usecase "Изменение статуса\nзадачи" as UC_ChangeStatus
+    usecase "Просмотр списков\nзадач" as UC_ViewTasks
+
+    ' Другие возможности
+    usecase "Просмотр общего\nкалендаря" as UC_Calendar
+    usecase "Управление списком\nпокупок" as UC_Shopping
+    usecase "Учёт общих расходов" as UC_Expenses
+    usecase "Получение уведомлений" as UC_Notifications
+}
+
+' Обобщение: владелец является участником
+Owner --|> Member
+
+' Общие действия участника
+Member -- UC_Register
+Member -- UC_Login
+Member -- UC_Chat
+Member -- UC_ManageTasks
+Member -- UC_Calendar
+Member -- UC_Shopping
+Member -- UC_Expenses
+Member -- UC_Notifications
+
+' Дополнительные действия владельца
+Owner -- UC_CreateHousehold
+Owner -- UC_InviteMember
+
+' Внешний сервис уведомлений
+Notify -- UC_Notifications
+
+' Расширение общего варианта использования задач
+UC_CreateTask ..> UC_ManageTasks : <<extend>>
+UC_AssignTask ..> UC_ManageTasks : <<extend>>
+UC_TakeTask ..> UC_ManageTasks : <<extend>>
+UC_SetDeadline ..> UC_ManageTasks : <<extend>>
+UC_ChangeStatus ..> UC_ManageTasks : <<extend>>
+UC_ViewTasks ..> UC_ManageTasks : <<extend>>
+
+@enduml
