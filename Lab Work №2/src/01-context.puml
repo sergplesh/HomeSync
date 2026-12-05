@@ -1,0 +1,24 @@
+
+@startuml HomeSync_Context
+
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Context.puml
+
+LAYOUT_LEFT_RIGHT()
+SHOW_LEGEND()
+
+Person(member, "Участник домохозяйства", "Использует функции HomeSync для совместного управления домашними делами")
+
+Person(owner, "Владелец домохозяйства", "Создаёт домохозяйство и приглашает участников")
+
+System(homesync, "[System] HomeSync", "Мобильное приложение для Android и iOS для совместного управления домашним хозяйством")
+
+System_Ext(fcm, "Firebase Cloud Messaging", "Внешний сервис доставки push-уведомлений")
+
+Rel(member, homesync, "Управление задачами, чат, календарь, покупки и расходы", "HTTPS")
+Rel(owner, homesync, "Создание домохозяйства, приглашение участников и остальные функции", "HTTPS")
+
+Rel(homesync, fcm, "Передача уведомлений для доставки", "HTTPS / REST API")
+Rel(fcm, member, "Доставка push-уведомлений", "Push")
+Rel(fcm, owner, "Доставка push-уведомлений", "Push")
+
+@enduml
