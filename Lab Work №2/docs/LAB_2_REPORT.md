@@ -57,6 +57,8 @@ HomeSync — мобильная платформа для семей и друг
 |---|---|---|
 | Firebase Cloud Messaging | HTTPS / REST API | Передача уведомлений из HomeSync во внешний сервис для последующей доставки на устройства пользователей |
 
+FCM выступает посредником между HomeSync и устройствами. Backend-компонент HomeSync отправляет запрос в FCM по HTTPS, передавая registration token устройства и payload уведомления. Далее FCM маршрутизирует сообщение через платформенный транспортный уровень: для Android — Android Transport Layer (ATL), для iOS — Apple Push Notification service (APNs). ATL и APNs управляют постоянными соединениями с устройствами и обеспечивают фактическую доставку push-уведомления.
+
 ---
 
 ## 2. Диаграмма контейнеров
@@ -71,15 +73,17 @@ HomeSync — мобильная платформа для семей и друг
 
 | Контейнер | Тип | Технология | Назначение | Какие FR покрывает |
 |---|---|---|---|---|
-| Mobile App | Container (Mobile Application) | Flutter / Dart | Мобильный интерфейс для Android и iOS, через который пользователи взаимодействуют с системой | FR-01–FR-13, FR-15 |
-| Backend API | Container (Application / API) | Java 21 / Spring Boot | Обработка REST-запросов, выполнение бизнес-логики и взаимодействие с хранилищем данных | FR-01–FR-13 |
-| Notification Worker | Container (Background Worker) | Java 21 / Spring Boot | Фоновая обработка событий и отправка push-уведомлений | FR-15 |
-| HomeSync DB | Database | PostgreSQL 16 | Хранение данных пользователей, домохозяйств, задач, сообщений, календаря, покупок, расходов и уведомлений | — |
-| Message Broker | Container (Message Broker) | RabbitMQ 4.2 | Асинхронная передача событий от Backend API к Notification Worker | — |
+| Mobile App | Container (Mobile Application) | Flutter / Dart | Мобильный интерфейс для Android и iOS. Получает FCM registration token при регистрации в FCM SDK и передаёт его на Backend API для сохранения | FR-01–FR-13, FR-15 |
+| Backend API | Container (Application / API) | Java 21 / Spring Boot | Обработка REST-запросов, выполнение бизнес-логики, взаимодействие с хранилищем данных и сохранение registration tokens устройств | FR-01–FR-13 |
+| Notification Worker | Container (Background Worker) | Java 21 / Spring Boot | Отдельно развёртываемый сервис. Слушает очередь RabbitMQ и отправляет push-уведомления через FCM | FR-15 |
+| HomeSync DB | Database | PostgreSQL 16 | Хранение данных пользователей, домохозяйств, задач, сообщений, календаря, покупок, расходов, а также registration tokens устройств и журнала уведомлений со статусами | — |
+| Message Broker | Container (Message Broker) | RabbitMQ 4.2 | Асинхронная передача событий от Backend API к Notification Worker по протоколу AMQP | — |
 
 ### Выбор архитектурного стиля — сравнение
 
 Для HomeSync выбран клиент-серверный архитектурный стиль с отдельным фоновым обработчиком Notification Worker и асинхронным обменом сообщениями через RabbitMQ. Полноценная микросервисная архитектура с отдельным сервисом для каждой бизнес-функции не выбрана, поскольку она увеличила бы сложность разработки и сопровождения системы. Вариант единого монолита с синхронной отправкой уведомлений также не выбран: временная недоступность внешнего сервиса уведомлений могла бы замедлять обработку пользовательских запросов. Выделение фонового обработчика позволяет независимо выполнять отправку уведомлений, что способствует поддержанию производительности (NFR-01) и доступности основных функций при сбоях внешнего сервиса (NFR-04), а разделение API и фоновой обработки создаёт возможности для масштабирования отдельных частей системы (NFR-02).
+
+Notification Worker реализован как отдельный процесс Spring Boot, в котором компонент с аннотацией `@RabbitListener` подписан на очередь RabbitMQ. Spring AMQP устанавливает AMQP-соединение с брокером, и RabbitMQ доставляет сообщения consumer-у по мере их поступления — это не polling, а push-модель на уровне протокола. Backend API и Notification Worker не общаются напрямую: API публикует событие в exchange RabbitMQ через `RabbitTemplate`, а Worker забирает его из очереди. Протокол AMQP обеспечивает асинхронную развязку: API не ждёт ответа от Worker и не зависит от доступности FCM в момент пользовательского запроса.
 
 ---
 
@@ -99,10 +103,17 @@ HomeSync — мобильная платформа для семей и друг
 | AuthService | Application Service | Spring Boot / Java 21 | FR-01, FR-02 |
 | HouseholdService | Application Service | Spring Boot / Java 21 | FR-03, FR-04 |
 | TaskService | Application Service | Spring Boot / Java 21 | FR-06–FR-10 |
-| CollaborationService | Application Service | Spring Boot / Java 21 | FR-05, FR-11–FR-13 |
+| ChatService | Application Service | Spring Boot / Java 21 | FR-05 |
+| CalendarService | Application Service | Spring Boot / Java 21 | FR-11 |
+| ShoppingService | Application Service | Spring Boot / Java 21 | FR-12 |
+| ExpenseService | Application Service | Spring Boot / Java 21 | FR-13 |
 | Domain Model | Domain Model | Java 21 | FR-01–FR-13 |
 | Repositories | Repository | Spring Data JPA | FR-01–FR-13 |
 | NotificationEventPublisher | Integration / Event Publisher | Spring AMQP | FR-15 |
+
+Функции совместной работы разделены на четыре независимых прикладных сервиса — ChatService, CalendarService, ShoppingService и ExpenseService, — поскольку они работают с разными моделями данных и разными сценариями использования. Объединение их в один «CollaborationService» размыло бы границы ответственности и затруднило бы сопровождение. Каждый сервис отвечает за свою группу требований и использует общий Domain Model и слой Repositories.
+
+NotificationEventPublisher отвечает только за публикацию события в RabbitMQ через Spring AMQP. Он не отправляет push-уведомления и не знает о FCM. Отправкой занимается Notification Worker — отдельный контейнер, который читает событие из очереди. Такое разделение позволяет Backend API возвращать ответ пользователю, не дожидаясь фактической доставки уведомления.
 
 ---
 
@@ -118,9 +129,19 @@ HomeSync — мобильная платформа для семей и друг
 
 | Компонент | Роль | Технология | Покрываемые FR |
 |---|---|---|---|
-| NotificationEventListener | Message Listener | Spring AMQP | FR-15 |
+| NotificationEventListener | Message Listener | Spring AMQP (`@RabbitListener`) | FR-15 |
 | NotificationDispatcher | Application Service | Spring Boot / Java 21 | FR-15 |
 | NotificationTemplateService | Service | Java 21 | FR-15 |
 | NotificationRepository | Repository | Spring Data JPA | FR-15 |
 | RetryHandler | Retry Handler | Spring Retry | FR-15 |
-| FCMClient | Integration / External Client | Java HTTP Client | FR-15 |
+| FCMClient | Integration / External Client | Java HTTP Client / Firebase Admin SDK | FR-15 |
+
+NotificationDispatcher определяет получателей по содержимому события: например, событие `TaskAssigned` содержит `taskId` и `assigneeId`, и Dispatcher запрашивает в NotificationRepository registration tokens всех устройств пользователя `assigneeId`. Тип уведомления определяется полем `eventType` события (`TASK_ASSIGNED`, `NEW_MESSAGE`, `EXPENSE_ADDED` и т.д.), по которому NotificationTemplateService выбирает шаблон текста.
+
+Registration tokens — это идентификаторы, которые FCM SDK на устройстве автоматически выдаёт приложению при регистрации App-инстанса в FCM. Приложение отправляет токен на Backend API, API сохраняет его в HomeSync DB в привязке к пользователю и устройству. Без токена FCM не знает, на какое именно устройство доставлять уведомление, поэтому Worker получает токены из БД перед отправкой.
+
+NotificationRepository выполняет двухфазную запись. Сначала, до обращения к FCM, Dispatcher создаёт запись уведомления со статусом `PENDING` — это гарантирует, что событие не потеряется, если Worker упадёт между публикацией в RabbitMQ и отправкой. После получения ответа от FCM RetryHandler передаёт результат обратно в Repository, и статус обновляется на `SENT`, `FAILED` или `RETRYING`. Сохранение финального статуса происходит только после фактического ответа FCM, поэтому запись «обработано» не может появиться до отправки.
+
+RetryHandler и FCMClient разделены намеренно: FCMClient инкапсулирует транспорт до FCM (формирование HTTP-запроса, авторизацию, парсинг ответа), а RetryHandler — политику повторных попыток (количество попыток, задержки, классификацию ошибок как временных или постоянных). Такое разделение позволяет менять политику ретраев независимо от кода отправки и наоборот.
+
+Доставка событий организована по модели at-least-once: RabbitMQ может доставить сообщение повторно при сбое Worker, поэтому обработка должна быть идемпотентной по `eventId`. Запись `PENDING` при повторной доставке либо находится по `eventId` и переиспользуется, либо создаётся заново с тем же идентификатором — в зависимости от реализации. Это стандартный компромисс асинхронной обработки, и он осознанно заложен в архитектуру.
