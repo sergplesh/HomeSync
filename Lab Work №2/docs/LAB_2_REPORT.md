@@ -7,7 +7,7 @@
 | **Студент** | Плешка Сергей Андреевич |
 | **Группа** | РИС-23-1 |
 | **Вариант** | Индивидуальная тема ВКР — платформа для совместного управления домашним хозяйством |
-| **Ссылка на ЛР №1** | [LAB_1_REPORT.md](./LAB_1_REPORT.md) |
+| **Ссылка на ЛР №1** | [LAB_1_REPORT.md]([./LAB_1_REPORT.md](https://github.com/sergplesh/HomeSync/blob/lab-2/Lab%20Work%20№1/docs/LAB_1_REPORT.md)) |
 | **Репозиторий** | https://github.com/sergplesh/HomeSync |
 | **Инструмент диаграмм** | C4-PlantUML |
 
