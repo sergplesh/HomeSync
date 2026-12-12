@@ -1,0 +1,46 @@
+@startuml HomeSync_Components_Worker
+
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Component.puml
+
+LAYOUT_LEFT_RIGHT()
+SHOW_LEGEND()
+
+Container(broker, "Message Broker", "RabbitMQ 4.2", "Очередь событий от Backend API")
+ContainerDb(db, "HomeSync DB", "PostgreSQL 16", "Registration tokens устройств и журнал уведомлений со статусами (PENDING / SENDING / SENT / FAILED)")
+System_Ext(fcm, "Firebase Cloud Messaging", "Внешний сервис доставки push (Android: ATL, iOS: APNs)")
+
+Container_Boundary(worker, "Notification Worker — Java 21 / Spring Boot") {
+
+    Component(listener, "NotificationEventListener", "Spring AMQP @RabbitListener", "Подписан на очередь RabbitMQ. Метод вызывается при поступлении сообщения, не polling")
+
+    Component(dispatcher, "NotificationDispatcher", "Spring Service", "Извлекает eventType и получателей, создаёт запись уведомления со статусом PENDING, оркестрирует отправку")
+
+    Component(template, "NotificationTemplateService", "Java 21", "Выбирает шаблон по eventType и формирует текст уведомления")
+
+    Component(repository, "NotificationRepository", "Spring Data JPA", "Двухфазная запись: (1) создаёт PENDING до отправки, (2) обновляет статус после ответа FCM")
+
+    Component(retry, "RetryHandler", "Spring Retry", "Повторяет отправку при временных ошибках FCM; при исчерпании попыток инициирует запись FAILED")
+
+    Component(fcmClient, "FCMClient", "Java HTTP Client / Firebase Admin SDK", "Формирует и отправляет HTTP-запрос к FCM с registration token и payload")
+}
+
+Rel(broker, listener, "Доставляет сообщение из очереди", "AMQP")
+
+Rel(listener, dispatcher, "Передаёт десериализованное событие")
+
+Rel(dispatcher, template, "Запрашивает текст по eventType")
+
+' --- Фаза 1: фиксация события до отправки ---
+Rel(dispatcher, repository, "1. Создаёт запись уведомления (PENDING) и запрашивает tokens по userId")
+Rel(repository, db, "1. INSERT notification (PENDING), SELECT tokens", "SQL / TCP")
+
+' --- Фаза 2: отправка через FCM ---
+Rel(dispatcher, retry, "2. Передаёт подготовленное уведомление")
+Rel(retry, fcmClient, "2. Вызывает отправку с политикой повторов")
+Rel(fcmClient, fcm, "2. Отправляет push-запрос", "HTTPS / REST API")
+
+' --- Фаза 3: запись результата после ответа FCM ---
+Rel(retry, repository, "3. Передаёт результат отправки (SENT / FAILED / RETRYING)")
+Rel(repository, db, "3. UPDATE notification status", "SQL / TCP")
+
+@enduml
