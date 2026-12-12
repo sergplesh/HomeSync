@@ -1,0 +1,58 @@
+
+@startuml HomeSync_Components_API
+
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Component.puml
+
+LAYOUT_LEFT_RIGHT()
+SHOW_LEGEND()
+
+Container(mobile, "Mobile App", "Flutter / Dart", "Мобильное приложение HomeSync")
+ContainerDb(db, "HomeSync DB", "PostgreSQL 16", "Основное хранилище данных")
+Container(broker, "Message Broker", "RabbitMQ 4.2", "Очередь событий")
+
+Container_Boundary(api, "Backend API — Java 21 / Spring Boot") {
+
+    Component(controllers, "API Controllers", "Spring Web MVC", "Принимает REST-запросы мобильного приложения и возвращает ответы")
+
+    Component(auth, "AuthService", "Spring Service", "Регистрация и авторизация пользователей. FR-01, FR-02")
+
+    Component(household, "HouseholdService", "Spring Service", "Создание домохозяйств и приглашение участников. FR-03, FR-04")
+
+    Component(tasks, "TaskService", "Spring Service", "Создание, назначение, изменение статусов и просмотр задач. FR-06–FR-10")
+
+    Component(collaboration, "CollaborationService", "Spring Service", "Семейный чат, календарь, список покупок и общие расходы. FR-05, FR-11–FR-13")
+
+    Component(domain, "Domain Model", "Java 21", "Бизнес-сущности и правила: User, Household, Task, Message, Event, ShoppingItem, Expense")
+
+    Component(repositories, "Repositories", "Spring Data JPA", "Абстракция доступа к данным и выполнение операций с базой")
+
+    Component(publisher, "NotificationEventPublisher", "Spring AMQP", "Публикация событий о действиях, требующих уведомления. FR-15")
+}
+
+Rel(mobile, controllers, "Отправляет запросы", "HTTPS / REST")
+
+Rel(controllers, auth, "Вызывает операции авторизации", "In-process call")
+Rel(controllers, household, "Вызывает операции домохозяйства", "In-process call")
+Rel(controllers, tasks, "Вызывает операции задач", "In-process call")
+Rel(controllers, collaboration, "Вызывает операции совместной работы", "In-process call")
+
+Rel(auth, domain, "Использует бизнес-сущности", "In-process call")
+Rel(household, domain, "Использует бизнес-сущности", "In-process call")
+Rel(tasks, domain, "Использует бизнес-сущности и правила", "In-process call")
+Rel(collaboration, domain, "Использует бизнес-сущности", "In-process call")
+
+Rel(auth, repositories, "Сохраняет и получает данные", "In-process call")
+Rel(household, repositories, "Сохраняет и получает данные", "In-process call")
+Rel(tasks, repositories, "Сохраняет и получает данные", "In-process call")
+Rel(collaboration, repositories, "Сохраняет и получает данные", "In-process call")
+
+Rel(repositories, db, "Читает и записывает данные", "SQL / TCP")
+
+Rel(auth, publisher, "Публикует события регистрации", "In-process call")
+Rel(household, publisher, "Публикует события приглашений", "In-process call")
+Rel(tasks, publisher, "Публикует события изменения задач", "In-process call")
+Rel(collaboration, publisher, "Публикует события совместной работы", "In-process call")
+
+Rel(publisher, broker, "Отправляет события уведомлений", "AMQP")
+
+@enduml
