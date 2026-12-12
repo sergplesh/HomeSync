@@ -1,0 +1,30 @@
+@startuml HomeSync_Containers
+
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Container.puml
+
+LAYOUT_LEFT_RIGHT()
+SHOW_LEGEND()
+
+System_Ext(fcm, "Firebase Cloud Messaging", "Сервис доставки push-уведомлений (Android: ATL, iOS: APNs)")
+
+System_Boundary(homesync, "HomeSync") {
+
+    Container(mobile, "Mobile App", "Flutter / Dart", "Мобильное приложение для Android и iOS. Получает FCM registration token и передаёт его на Backend API")
+
+    Container(api, "Backend API", "Java 21 / Spring Boot", "REST API и бизнес-логика HomeSync")
+
+    Container(worker, "Notification Worker", "Java 21 / Spring Boot", "Отдельный развёртываемый сервис. Слушает RabbitMQ и отправляет push через FCM")
+
+    ContainerDb(db, "HomeSync DB", "PostgreSQL 16", "Хранение пользователей, задач, чатов, календаря, покупок, расходов, а также registration tokens устройств и статусов уведомлений")
+
+    Container(broker, "Message Broker", "RabbitMQ 4.2", "Асинхронная передача событий между API и Worker по AMQP")
+}
+
+Rel(mobile, api, "Отправка запросов, получение данных, передача FCM registration token", "HTTPS / REST")
+Rel(api, db, "Чтение и запись данных", "SQL / TCP")
+Rel(api, broker, "Публикация событий уведомлений", "AMQP")
+Rel(broker, worker, "Доставка событий из очереди", "AMQP")
+Rel(worker, db, "Получение registration tokens и сохранение статуса отправки", "SQL / TCP")
+Rel(worker, fcm, "Отправка push-уведомлений с указанием registration token", "HTTPS / REST API")
+
+@enduml
