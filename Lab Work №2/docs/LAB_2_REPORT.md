@@ -40,7 +40,7 @@ HomeSync — мобильная платформа для семей и друг
 
 ### Диаграмма
 
-![System Context](./docs/c4/01-context.png)
+![System Context](./src/01-context.png)
 
 ### Описание элементов
 
@@ -65,7 +65,7 @@ HomeSync — мобильная платформа для семей и друг
 
 ### Диаграмма
 
-![Containers](./docs/c4/02-containers.png)
+![Containers](./src/02-containers.png)
 
 ### Описание контейнеров
 
@@ -89,7 +89,7 @@ HomeSync — мобильная платформа для семей и друг
 
 ### Диаграмма
 
-![Components API](./docs/c4/03-components-api.png)
+![Components API](./src/03-components-api.png)
 
 ### Описание компонентов
 
@@ -112,7 +112,7 @@ HomeSync — мобильная платформа для семей и друг
 
 ### Диаграмма
 
-![Components Worker](./docs/c4/04-components-worker.png)
+![Components Worker](./src/04-components-worker.png)
 
 ### Описание компонентов
 
