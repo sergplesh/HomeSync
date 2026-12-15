@@ -1,0 +1,67 @@
+@startuml HomeSync_Components_API
+
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Component.puml
+
+LAYOUT_LEFT_RIGHT()
+SHOW_LEGEND()
+
+Container(mobile, "Mobile App", "Flutter / Dart", "Мобильное приложение HomeSync")
+ContainerDb(db, "HomeSync DB", "PostgreSQL 16", "Основное хранилище данных, включая FCM registration tokens")
+Container(broker, "Message Broker", "RabbitMQ 4.2", "Очередь событий уведомлений")
+
+Container_Boundary(api, "Backend API — Java 21 / Spring Boot") {
+
+    Component(controllers, "API Controllers", "Spring Web MVC", "Принимает REST-запросы и возвращает ответы")
+
+    Component(auth, "AuthService", "Spring Service", "Регистрация, авторизация, сохранение FCM registration token. FR-01, FR-02")
+
+    Component(household, "HouseholdService", "Spring Service", "Создание домохозяйств и приглашение участников. FR-03, FR-04")
+
+    Component(tasks, "TaskService", "Spring Service", "Создание, назначение, изменение статусов и просмотр задач. FR-06–FR-10")
+
+    Component(chat, "ChatService", "Spring Service", "Семейный чат. FR-05")
+
+    Component(calendar, "CalendarService", "Spring Service", "Общий календарь. FR-11")
+
+    Component(shopping, "ShoppingService", "Spring Service", "Список покупок. FR-12")
+
+    Component(expense, "ExpenseService", "Spring Service", "Общие расходы. FR-13")
+
+    Component(domain, "Domain Model", "Java 21", "Бизнес-сущности и правила: User, Household, Task, Message, Event, ShoppingItem, Expense, DeviceToken")
+
+    Component(repositories, "Repositories", "Spring Data JPA", "Абстракция доступа к данным")
+
+    Component(publisher, "NotificationEventPublisher", "Spring AMQP", "Публикует события в RabbitMQ. FR-15")
+}
+
+Rel(mobile, controllers, "Отправляет REST-запросы", "HTTPS / JSON")
+
+Rel(controllers, auth, "Вызывает операции авторизации")
+Rel(controllers, household, "Вызывает операции домохозяйства")
+Rel(controllers, tasks, "Вызывает операции задач")
+Rel(controllers, chat, "Вызывает операции чата")
+Rel(controllers, calendar, "Вызывает операции календаря")
+Rel(controllers, shopping, "Вызывает операции покупок")
+Rel(controllers, expense, "Вызывает операции расходов")
+
+Rel(auth, repositories, "Сохраняет и получает данные")
+Rel(household, repositories, "Сохраняет и получает данные")
+Rel(tasks, repositories, "Сохраняет и получает данные")
+Rel(chat, repositories, "Сохраняет и получает данные")
+Rel(calendar, repositories, "Сохраняет и получает данные")
+Rel(shopping, repositories, "Сохраняет и получает данные")
+Rel(expense, repositories, "Сохраняет и получает данные")
+
+Rel(repositories, db, "Читает и записывает данные", "SQL / TCP")
+
+Rel(auth, publisher, "Публикует событие регистрации/обновления токена")
+Rel(household, publisher, "Публикует событие приглашения")
+Rel(tasks, publisher, "Публикует событие изменения задачи")
+Rel(chat, publisher, "Публикует событие нового сообщения")
+Rel(calendar, publisher, "Публикует событие календаря")
+Rel(shopping, publisher, "Публикует событие списка покупок")
+Rel(expense, publisher, "Публикует событие расхода")
+
+Rel(publisher, broker, "Публикует события", "AMQP")
+
+@enduml
